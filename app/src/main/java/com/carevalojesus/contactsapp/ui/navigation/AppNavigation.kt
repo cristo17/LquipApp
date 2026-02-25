@@ -1,69 +1,97 @@
 package com.carevalojesus.contactsapp.ui.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.carevalojesus.contactsapp.ui.screens.AddEditContactScreen
-import com.carevalojesus.contactsapp.ui.screens.ContactListScreen
-import com.carevalojesus.contactsapp.ui.screens.FavoritesScreen
-import com.carevalojesus.contactsapp.ui.viewmodel.ContactViewModel
+import com.carevalojesus.contactsapp.AppViewModelProvider
+import com.carevalojesus.contactsapp.ui.screens.*
+import com.carevalojesus.contactsapp.ui.viewmodel.EquipoViewModel
+import com.carevalojesus.contactsapp.ui.viewmodel.JugadorViewModel
 
-// Define las rutas de la aplicación para una gestión centralizada y segura.
 sealed class Screen(val route: String) {
-    object ContactList : Screen("contacts")
-    object Favorites : Screen("favorites")
-    object AddContact : Screen("add_contact")
-    object EditContact : Screen("edit_contact/{contactId}") {
-        fun createRoute(contactId: Int) = "edit_contact/$contactId"
+    object Equipos : Screen("equipos")
+    object AddEquipo : Screen("add_equipo")
+    object EditEquipo : Screen("edit_equipo/{equipoId}") {
+        fun createRoute(equipoId: Int) = "edit_equipo/$equipoId"
+    }
+    object Jugadores : Screen("jugadores/{equipoId}") {
+        fun createRoute(equipoId: Int) = "jugadores/$equipoId"
+    }
+    object AddJugador : Screen("add_jugador/{equipoId}") {
+        fun createRoute(equipoId: Int) = "add_jugador/$equipoId"
+    }
+    object EditJugador : Screen("edit_jugador/{jugadorId}/{equipoId}") {
+        fun createRoute(jugadorId: Int, equipoId: Int) = "edit_jugador/$jugadorId/$equipoId"
     }
 }
 
 @Composable
 fun AppNavigation(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
-    // El ViewModel se crea a nivel del NavHost para que sea compartido por todas las pantallas.
-    val viewModel: ContactViewModel = viewModel()
 
-    NavHost(navController = navController, startDestination = Screen.ContactList.route) {
-        composable(Screen.ContactList.route) {
-            ContactListScreen(
-                viewModel = viewModel,
-                onAddContact = { navController.navigate(Screen.AddContact.route) },
-                onEditContact = { contactId ->
-                    navController.navigate(Screen.EditContact.createRoute(contactId))
-                }
+    NavHost(navController = navController, startDestination = Screen.Equipos.route) {
+        composable(Screen.Equipos.route) {
+            val equipoViewModel: EquipoViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            EquiposScreen(
+                viewModel = equipoViewModel,
+                onEquipoClick = { equipoId -> navController.navigate(Screen.Jugadores.createRoute(equipoId)) },
+                onAddEquipoClick = { navController.navigate(Screen.AddEquipo.route) },
+                onEditEquipoClick = { equipoId -> navController.navigate(Screen.EditEquipo.createRoute(equipoId)) }
             )
         }
-        composable(Screen.Favorites.route) {
-            FavoritesScreen(
-                viewModel = viewModel,
-                onEditContact = { contactId ->
-                    navController.navigate(Screen.EditContact.createRoute(contactId))
-                }
-            )
+        composable(Screen.AddEquipo.route) {
+            val equipoViewModel: EquipoViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            AddEquipoScreen(viewModel = equipoViewModel, navController = navController)
         }
-        composable(Screen.AddContact.route) {
-            AddEditContactScreen(
-                viewModel = viewModel,
-                navController = navController
+        composable(
+            route = Screen.EditEquipo.route,
+            arguments = listOf(navArgument("equipoId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val equipoId = backStackEntry.arguments?.getInt("equipoId") ?: 0
+            val equipoViewModel: EquipoViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            EditEquipoScreen(viewModel = equipoViewModel, navController = navController, equipoId = equipoId)
+        }
+        composable(
+            route = Screen.Jugadores.route,
+            arguments = listOf(navArgument("equipoId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val equipoId = backStackEntry.arguments?.getInt("equipoId") ?: 0
+            val jugadorViewModel: JugadorViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            JugadoresScreen(
+                viewModel = jugadorViewModel,
+                equipoId = equipoId,
+                onAddJugadorClick = { navController.navigate(Screen.AddJugador.createRoute(equipoId)) },
+                onEditJugadorClick = { jugadorId -> navController.navigate(Screen.EditJugador.createRoute(jugadorId, equipoId)) }
             )
         }
         composable(
-            route = Screen.EditContact.route,
-            arguments = listOf(navArgument("contactId") { type = NavType.IntType })
+            route = Screen.AddJugador.route,
+            arguments = listOf(navArgument("equipoId") { type = NavType.IntType })
         ) { backStackEntry ->
-            val contactId = backStackEntry.arguments?.getInt("contactId")
-            AddEditContactScreen(
-                viewModel = viewModel,
+            val equipoId = backStackEntry.arguments?.getInt("equipoId") ?: 0
+            val jugadorViewModel: JugadorViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            AddJugadorScreen(viewModel = jugadorViewModel, navController = navController, equipoId = equipoId)
+        }
+        composable(
+            route = Screen.EditJugador.route,
+            arguments = listOf(
+                navArgument("jugadorId") { type = NavType.IntType },
+                navArgument("equipoId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val jugadorId = backStackEntry.arguments?.getInt("jugadorId") ?: 0
+            val equipoId = backStackEntry.arguments?.getInt("equipoId") ?: 0
+            val jugadorViewModel: JugadorViewModel = viewModel(factory = AppViewModelProvider.Factory)
+            EditJugadorScreen(
+                viewModel = jugadorViewModel,
                 navController = navController,
-                contactId = contactId
+                jugadorId = jugadorId,
+                equipoId = equipoId
             )
         }
     }
